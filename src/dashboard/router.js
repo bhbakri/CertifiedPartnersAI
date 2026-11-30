@@ -22,6 +22,7 @@ export function dashboardRouter({stateFile=process.env.DASHBOARD_STATE_FILE || r
    vm.runInContext(source,context);context.SampleData=window.SampleData;context.Scoring=window.Scoring;
  }
  const actions=window.Api;
+ router.getResearchProfile=id=>actions.getProfile(id);
  router.post('/:action',async(req,res)=>{
    if(req.headers['sec-fetch-site']==='cross-site' || (req.headers.origin && new URL(req.headers.origin).host!==req.headers.host)) return res.status(403).json({error:'Cross-origin requests are not allowed'});
    const action=req.params.action;

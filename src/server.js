@@ -1,4 +1,5 @@
 import express from 'express';
+import { researchRouter } from './research/router.js';
 import { emailDemoRouter } from './email-demo.js';
 import { fileURLToPath } from 'node:url';
 import { dashboardRouter } from './dashboard/router.js';
@@ -333,9 +334,13 @@ export function createApp({
   }
 
   if (previewEnabled) {
-    app.use('/api/email-demo', emailDemoRouter());
+    const dashboard=dashboardRouter();
+    const research=researchRouter({getProfile:dashboard.getResearchProfile});
+    app.use('/api/research',research);
+    app.get('/research',(_req,res)=>res.sendFile(fileURLToPath(new URL('../public/research.html',import.meta.url))));
+    app.use('/api/email-demo', emailDemoRouter({resolveResearchBrief:research.brief}));
     app.get('/email-demo', (_req, res) => res.sendFile(fileURLToPath(new URL('../public/email-demo.html', import.meta.url))));
-    app.use('/api', dashboardRouter());
+    app.use('/api', dashboard);
     app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
   }
 

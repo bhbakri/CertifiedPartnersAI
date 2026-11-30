@@ -6,7 +6,9 @@ import { buildBrief, cases } from './selection.js';
 const requestSchema = z.object({
   provider:z.enum(['openai','openrouter']).optional(),
   model:z.string().min(1).max(200).optional(),
-  case_id: z.string().min(1).max(80),
+  case_id: z.string().min(1).max(80).optional(),
+  research_id:z.string().uuid().optional(),
+  review:z.object({contact_name:z.string().max(200).optional(),email:z.string().max(320).optional(),identity_confirmed:z.boolean().optional(),email_verified:z.boolean().optional(),no_opt_out:z.boolean().optional()}).optional(),
   sender: z.object({name:z.string().max(200).optional(),company:z.string().max(200).optional(),offer:z.string().max(2000).optional()}).optional()
 });
 const draftSchema = z.object({subject:z.string().min(1),body:z.string().min(1),unresolved_fields:z.array(z.string()),review_notes:z.array(z.string())});
@@ -15,7 +17,7 @@ const outputSchema = {
   properties:{subject:{type:'string'},body:{type:'string'},unresolved_fields:{type:'array',items:{type:'string'}},review_notes:{type:'array',items:{type:'string'}}},
   required:['subject','body','unresolved_fields','review_notes']
 };
-export function emailDemoRouter({apiKey=process.env.OPENAI_API_KEY,demoKey=process.env.EMAIL_DEMO_KEY,model=process.env.EMAIL_MODEL || 'gpt-4o-mini',openrouterKey=process.env.OPENROUTER_API_KEY,openrouterModel=process.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini',allowedModels=process.env.OPENROUTER_MODELS,fetchImpl=fetch}={}) {
+export function emailDemoRouter({apiKey=process.env.OPENAI_API_KEY,demoKey=process.env.EMAIL_DEMO_KEY,model=process.env.EMAIL_MODEL || 'gpt-4o-mini',openrouterKey=process.env.OPENROUTER_API_KEY,openrouterModel=process.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini',allowedModels=process.env.OPENROUTER_MODELS,resolveResearchBrief,fetchImpl=fetch}={}) {
   const router=express.Router();
   let requests=[],active=0;
   const defaultProvider=openrouterKey?'openrouter':'openai';
@@ -50,6 +52,12 @@ export function emailDemoRouter({apiKey=process.env.OPENAI_API_KEY,demoKey=proce
   function getBrief(req,res){
     const parsed=requestSchema.safeParse(req.body);
     if(!parsed.success){res.status(400).json({error:'Choose a case and use valid sender details.'});return;}
+    if(parsed.data.research_id){
+      const supplied=Buffer.from(req.get('X-Demo-Key')||''),expected=Buffer.from(demoKey||'');
+      if(!demoKey||supplied.length!==expected.length||!timingSafeEqual(supplied,expected)){res.status(401).json({error:'Enter the correct demo password.'});return;}
+      if(!resolveResearchBrief){res.status(503).json({error:'Research briefs are not configured.'});return;}
+      try{return resolveResearchBrief(parsed.data.research_id,parsed.data.sender,parsed.data.review);}catch(e){res.status(404).json({error:e.message});return;}
+    }
     if(!cases.some(c=>c['Case ID']===parsed.data.case_id)){res.status(404).json({error:'Unknown case.'});return;}
     return buildBrief(parsed.data.case_id,parsed.data.sender);
   }
