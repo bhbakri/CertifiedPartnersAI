@@ -66,4 +66,14 @@ Apollo integration currently means importing its exported CSV files. No direct A
 
 ## Validation
 
-22 automated tests pass, including a mocked 100-company batch, concurrency limits, pause/resume, retry-only-failed, restart recovery, CSV parsing, evidence filtering, protected routes, profile persistence and the research-to-saved-draft flow. Tests mock paid providers; they do not establish live OpenRouter accuracy, cost or availability. A paid live request was not performed for this update.
+24 automated tests pass, including a mocked 100-company batch, concurrency limits, pause/resume, retry-only-failed, restart recovery, CSV parsing, evidence filtering, protected routes, profile persistence and the research-to-saved-draft flow. Tests mock paid providers; they do not establish live OpenRouter accuracy, cost or availability. A paid live request was not performed for this update.
+
+## Saved prospects update
+
+The review queue now includes only companies awaiting a company decision. It groups them using the scoring profile saved with each result: strong at or above `strongMin`, poor below `queueMin`, and needs review between those thresholds. Uncertain or missing company identities go to needs review; excluded industries go to poor. These are provisional fit groups, not guarantees of research accuracy. Conservative scoring can leave many companies below a threshold when buyer-intent or size evidence is missing.
+
+Open a company and use **Save as prospect**, **Leave for later / Return to review**, or **Reject company**. These actions save notes and an optional follow-up date. Saved prospects are listed separately, earliest follow-up dates first. Dates are organizational fields; no reminder is sent automatically. No verified email is needed to save a prospect. Email-generation eligibility checks still apply when drafting.
+
+Company decisions are separate from email draft stages. Saving a review, generating a draft or approving an email does not remove the company from saved prospects. Rejected companies remain available for reconsideration and cannot generate or approve outreach until reconsidered. Existing email drafts are retained when changing a company decision. Existing records without a company decision appear as pending review; legacy rejected records remain rejected. Older approved email drafts are not silently treated as approved companies.
+
+Saved-prospect and rejected-company views download their own lists. CSV includes company decision, fit group, notes, follow-up date and draft text; JSON includes the complete saved record. Existing research files need no migration. Keep the same persistent storage paths during deployment.
