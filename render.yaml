@@ -10,5 +10,11 @@ services:
         value: production
       - key: NODE_VERSION
         value: 22
-      - key: ENABLE_PREVIEW
-        value: "true"
+      - key: EMAIL_DEMO_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: ENABLE_EXAMPLES
+        value: "false"
+# Attach persistent storage separately and configure RESEARCH_DATA_DIR and
+# DASHBOARD_STATE_FILE as described in README.md before relying on saved data.

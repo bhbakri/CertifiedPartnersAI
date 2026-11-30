@@ -303,13 +303,13 @@ export function createApp({
   const app = express();
 
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '4mb' }));
 
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok' });
   });
 
-  const previewEnabled = process.env.ENABLE_PREVIEW !== 'false';
+  const previewEnabled = process.env.ENABLE_EXAMPLES === 'true';
 
   app.get('/reference', (_req, res) => {
     if (previewEnabled) {
@@ -333,18 +333,32 @@ export function createApp({
     });
   }
 
-  if (previewEnabled) {
+  {
     const dashboard=dashboardRouter();
     const research=researchRouter({getProfile:dashboard.getResearchProfile});
+    app.locals.researchRunner=research.runner;
+    // A shared workspace password protects all real records and profile changes.
+    app.use('/api',(req,res,next)=>{
+      res.set('Cache-Control','no-store');
+      const secret=process.env.EMAIL_DEMO_KEY||'';
+      if(!secret)return res.status(503).json({error:'Set EMAIL_DEMO_KEY in Render to enable this workspace.'});
+      const supplied=Buffer.from(req.get('X-Demo-Key')||''),expected=Buffer.from(secret);
+      if(supplied.length!==expected.length||!timingSafeEqual(supplied,expected))return res.status(401).json({error:'Enter the correct workspace password.'});
+      next();
+    });
     app.use('/api/research',research);
-    app.get('/research',(_req,res)=>res.sendFile(fileURLToPath(new URL('../public/research.html',import.meta.url))));
-    app.use('/api/email-demo', emailDemoRouter({resolveResearchBrief:research.brief}));
-    app.get('/email-demo', (_req, res) => res.sendFile(fileURLToPath(new URL('../public/email-demo.html', import.meta.url))));
-    app.use('/api', dashboard);
-    app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
+    app.use('/api/email-demo',emailDemoRouter({resolveResearchBrief:research.brief,saveResearchDraft:research.saveGenerated,hideExamples:!previewEnabled}));
+    const profileActions=new Set(['listProfiles','getProfile','createProfile','renameProfile','deleteProfile','activateProfile','getRules','saveRules']);
+    app.use('/api',(req,res,next)=>profileActions.has(req.path.slice(1))?next():res.status(404).json({error:'Unknown workspace action.'}),dashboard);
+    app.get(['/research','/research.html'],(_req,res)=>res.redirect('/#research'));
+    app.get(['/email-demo','/email-demo.html'],(_req,res)=>res.redirect('/#emails'));
+    app.get('/scoring-rules.html',(_req,res)=>res.redirect('/#profiles'));
+    app.get('/',(_req,res)=>res.sendFile(fileURLToPath(new URL('../public/console.html',import.meta.url))));
+    for(const asset of ['console.css','console.js'])app.get('/'+asset,(_req,res)=>res.sendFile(fileURLToPath(new URL('../public/'+asset,import.meta.url))));
   }
 
   app.use('/mcp', (req, res, next) => {
+    if(!previewEnabled)return res.status(404).json({error:'Workbook example tools are hidden. Use the research workspace.'});
     if (
       req.headers.origin &&
       !allowedOrigins.includes(req.headers.origin)

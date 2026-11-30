@@ -63,17 +63,21 @@ test('scores use profile rules without converting news to intent; drafting requi
  r.facts=[fact('employees','50-100')];assert.equal(prepareResearch(r,profile).fit_score.parts.size.score,profile.rules.size.lowScore);
 });
 test('research records are protected, persist across router restart, and feed the existing generator',async()=>{
- const dir=mkdtempSync(join(tmpdir(),'research-'));let server;
- async function start(){const app=express();app.use(express.json());const router=researchRouter({demoKey:'secret',directory:dir,getProfile:async()=>profile,researchImpl:async input=>({...fixture(),input})});app.use('/research',router);app.use('/email',emailDemoRouter({demoKey:'secret',apiKey:'test',openrouterKey:'',resolveResearchBrief:router.brief,fetchImpl:async()=>Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify({subject:'Hello',body:'Hello Maya',unresolved_fields:[],review_notes:[]})}}]})}));server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));}
- const stop=()=>new Promise(r=>server.close(r));
+ const dir=mkdtempSync(join(tmpdir(),'research-'));let server,runner;
+ async function start(){const app=express();app.use(express.json());const router=researchRouter({demoKey:'secret',directory:dir,getProfile:async()=>profile,researchImpl:async input=>({...fixture(),input})});runner=router.runner;app.use('/research',router);app.use('/email',emailDemoRouter({demoKey:'secret',apiKey:'test',openrouterKey:'',resolveResearchBrief:router.brief,saveResearchDraft:router.saveGenerated,fetchImpl:async()=>Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify({subject:'Hello',body:'Hello Maya',unresolved_fields:[],review_notes:[]})}}]})}));server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));}
+ const stop=async()=>{await runner.idle();runner.close();await new Promise(r=>server.close(r));};
  const req=async(path,body,key='secret')=>{const r=await fetch('http://127.0.0.1:'+server.address().port+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-Demo-Key':key},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,data:await r.json()};};
  await start();try{
   assert.equal((await req('/research/history',undefined,'')).status,401);
-  const result=await req('/research/run',{company:'Example',email:'team@example.com',profile_id:'default'});assert.equal(result.status,200);const id=result.data.id;
+  const result=await req('/research/batches',{inputs:[{company:'Example',email:'team@example.com'}],profile_id:'default'});assert.equal(result.status,202);const id=result.data.jobs[0].id;await runner.idle();
   await stop();await start();assert.equal((await req('/research/history')).data.records.length,1);
   assert.equal((await req('/research/records/'+id)).data.input.company,'Example');
   assert.equal((await req('/email/brief',{research_id:id},'')).status,401);
   assert.equal((await req('/email/generate',{research_id:id})).status,409);
-  const generated=await req('/email/generate',{research_id:id,review:{identity_confirmed:true,email_verified:true,no_opt_out:true,email:'team@example.com',contact_name:'Maya'}});assert.equal(generated.status,200);assert.equal(generated.data.body,'Hello Maya');
+  const generated=await req('/email/generate',{research_id:id,review:{identity_confirmed:true,email_verified:true,no_opt_out:true,email:'team@example.com',contact_name:'Maya'}});assert.equal(generated.status,200);assert.equal(generated.data.body,'Hello Maya');assert.equal((await req('/research/records/'+id)).data.workflow.stage,'draft');
+  assert.equal((await req('/research/records/'+id+'/stage',{stage:'approved'})).status,200);
+  assert.equal((await req('/research/records/'+id+'/draft',{subject:'x',body:'x'})).status,409);
+  await req('/research/records/'+id+'/stage',{stage:'review'});
+  const changed=await req('/research/records/'+id+'/review',{review:{email:'team@example.com'},sender:{}});assert.equal(changed.data.record.workflow.draft,null);
  }finally{await stop();rmSync(dir,{recursive:true,force:true});}
 });

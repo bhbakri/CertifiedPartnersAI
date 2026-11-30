@@ -1,52 +1,69 @@
-# Certified Partners AI — combined review console
+# Certified Partners — Outreach Workspace
 
-Rhett's review console is the main site. Tanner's newer scoring-rules editor replaces Rhett's rules screen. The existing CertifiedPartnersAI Express/MCP server remains the deployment entry point. No frontend build step is required.
+One password-protected workspace for company research, review, email drafts and scoring profiles. This is a Node/Express service for the existing Render deployment.
 
-## Drop-in installation
+## Deploy the update
 
-1. Extract the ZIP on your computer. Copy its CONTENTS into the root of your existing CertifiedPartnersAI checkout, allowing matching files to be replaced. `package.json`, `public`, `src`, and `data` should sit directly in the repository root, not in a nested folder. Keep your private `.env` file if you have one; no secrets are included here.
-2. Commit and push the changed files to the same GitHub repository/branch Render already uses. Do not upload the ZIP itself as the deployment.
-3. On the existing Render **Web Service**, use build command `npm ci`, start command `npm start`, health check `/health`, and leave Root Directory blank if the app is at the repo root. Changing render.yaml alone does not update manually configured service settings.
-4. Keep `ENABLE_PREVIEW` unset or set it to `true` to show the console. `ENABLE_PREVIEW=false` intentionally disables the dashboard, dashboard API, templates and workbook preview. `/health` and `/mcp` remain available.
-5. Deploy the latest commit. The existing service URL now opens the review queue.
+1. Back up your existing repository and any saved server data.
+2. Extract the ZIP and copy its contents into the root of your existing CertifiedPartnersAI repository, replacing matching files. `package.json`, `src` and `public` belong at the repository root, not inside an extra folder. Keep your existing secrets and saved data out of GitHub.
+3. Commit and push. Keep Render's build command as `npm ci` and start command as `npm start`. Use Node 22 or later; `/health` is the health-check URL.
+4. In Render Environment, keep/set `OPENROUTER_API_KEY` and `EMAIL_DEMO_KEY`. The latter is your chosen workspace password. A separate search-provider key is not required.
+5. Configure durable storage as described below, then redeploy and open the site's base URL.
 
-Local use: Node 22 or newer; `npm ci`, `npm test`, `npm start`, then open http://localhost:3000. Do not double-click index.html: the UI now requires its backend.
+This package does not deploy itself or change your existing Render settings. `render.yaml` is an optional Blueprint; uploading it does not attach storage to an existing manually created service.
 
-## Routes
+## Required persistence setup
 
-- `/` — Rhett's review queue, lead review and email review
-- `/scoring-rules.html` — Tanner's editor, including weight sliders, industry lists, size ranges and thresholds
-- `/#/scraper` — scraper placeholder
-- `/reference` — previous homepage with exact MCP templates, workbook and endpoint URLs
-- `/templates`, `/data`, `/health`, `/mcp` — existing routes preserved
-- `/api/:action` — dashboard actions; JSON POST body `{ "args": [...] }`
+The application saves each successful result immediately on the server. **For those files to survive Render redeploys/restarts, use an attached persistent disk.** With a disk mounted at `/var/data`, set:
 
-## What works now
+```
+RESEARCH_DATA_DIR=/var/data/research
+DASHBOARD_STATE_FILE=/var/data/dashboard.json
+```
 
-Server-backed lead review, reject/reopen, editable demo drafts, demo email approval, scoring-rule saves, re-scoring open leads, reset sample data. Tanner's page and Rhett's pages share one rules store. Input validation and eligibility/approval-order checks run on the server. The existing three MCP tools and original workbook/template logic are retained.
+The directory must actually be on persistent storage; setting an environment variable alone does not create a disk. Defaults are local `.runtime` files and are unsuitable for durable hosted storage. Keep the same paths across upgrades. If changing paths, copy your existing saved data first; the app does not migrate it automatically. Existing research records at the configured path appear in the new review queue.
 
-## Deliberate boundaries
+Use one Node process/service instance with one writer. This version uses atomic JSON file writes, not a shared database, and does not support horizontal scaling. An always-running instance is needed for unattended batches; a suspended process cannot continue researching. Download backups regularly. JSON downloads are full exports; this release does not include a JSON restore interface.
 
-This is a public, fictional-data demo, following the existing repository's unauthenticated demo setup. Anyone with its URL can change/reset shared dashboard sample data. Do not enter real contact records until authentication and access controls are added. The existing `MCP_API_KEY` variable was already unused by default in the supplied server; this package preserves that behavior rather than breaking your current ChatGPT connector. Tests still cover explicitly configured bearer authentication.
+## Workflow
 
-The UI's 0–100 ICP fit score is separate from the MCP's 0–12 information completeness score. Editing fit rules does not alter the four MCP template thresholds. Dashboard records are Rhett's fictional samples; the original 30-case workbook remains available through MCP and `/reference`. They are not silently merged or assigned invented facts.
+1. Open **Company research**. Upload an Apollo CSV, check the detected columns, and preview the companies. Alternatively, add company names manually, with optional email and website hints.
+2. Choose a scoring profile and start the batch. Up to 500 imported rows / 800,000 CSV characters are accepted per import, with two companies researched concurrently and up to five running batches. Duplicate company/website entries within a batch are combined and their contact hints retained; separate batches are not globally deduplicated.
+3. Follow progress or leave the page. Processing runs on the server. Each success saves automatically and appears in **Review queue**, including low-score or uncertain matches. Failed items show errors and can be retried without repeating successful items.
+4. Review supporting sources, confirm the company match, select and independently verify an email, and check suppression/opt-out status. Add your sender identity and approved offer description.
+5. Choose an available model and generate a draft. Drafts save automatically in **Email drafts**. Edit, save and approve when ready. Approval does not send email.
+6. Download CSV summaries (including draft text) or full JSON records from the workspace or batch page. Batch downloads contain successful saved results; job errors remain visible in batch details.
 
-AI, Apollo, live research/scraping, email delivery and actual scheduling are NOT connected. Draft regeneration uses a deterministic demo writer. The legacy internal `sent` bucket is labelled Demo approvals in the interface and must not be interpreted as delivery. Nothing leaves this app by email.
+Pause stops new work; in-flight requests finish and save. Cancel discards pending jobs while preserving completed/in-flight results. After a server restart, interrupted batches are paused for explicit Resume. Completed records are recovered without repeating their research. An interrupted upstream request can still have incurred charges and may need repeating.
 
-## Saved state on Render
+Changing review/contact/sender details invalidates the old draft. Approved drafts must be reopened before editing or regenerating. Scoring profiles are snapshotted at batch creation. Switching profiles does not silently change past results; use **Re-score open reviews** explicitly. Approved and rejected records are preserved by rescoring.
 
-By default state is written atomically to `.runtime/dashboard.json`. This survives application restarts only when that file remains on disk. Ordinary ephemeral hosting storage can be lost on restart/redeploy. This mode is sufficient for a disposable demo.
+## Configuration
 
-For durable single-instance storage, attach a persistent disk through Render, choose its mount path (for example `/var/data`), and set `DASHBOARD_STATE_FILE=/var/data/dashboard.json`. No disk is created automatically or charged by this ZIP. For multiple server instances, replace the JSON store with a shared database first. Do not commit `.runtime` or `.env`.
+Copy `.env.example` to `.env` for local use, fill your own values, then run:
 
-Reset sample data resets dashboard records and fit rules; it does not modify the original workbook or MCP templates.
+```
+npm ci
+npm test
+npm start
+```
 
-## Implementation
+- `OPENROUTER_API_KEY`: required for research and OpenRouter email generation, kept server-side.
+- `EMAIL_DEMO_KEY`: required workspace password; all data/profile APIs require it.
+- `RESEARCH_MODEL`: optional extraction model (default `openai/gpt-4o-mini`).
+- `RESEARCH_SEARCH_MODEL`: optional search model; defaults to the research model. It must support the OpenRouter search workflow used by the engine.
+- `OPENAI_API_KEY`: optional legacy email-generation provider; unnecessary when using OpenRouter.
+- `PORT`: set automatically by Render; local default 3000.
+- `ENABLE_EXAMPLES=true`: explicitly enables the old workbook examples/reference endpoints and workbook MCP tools. Leave unset for the real workspace. These sample tools do not expose the new research queue.
 
-- `public/`: Rhett shell and screens; Tanner scoring HTML/CSS and recovered preview JavaScript.
-- `public/js/api.js`: same-origin HTTP adapter replacing browser-only localStorage.
-- `src/dashboard/router.js`: validated dashboard API and file persistence.
-- `src/dashboard/demo-engine.cjs`: Rhett's original demo behavior hosted in an isolated JS context; only bundled trusted source is evaluated, never request code.
-- `src/selection.js`, `src/templates.js`, `data/workbook.json`: existing MCP assets preserved.
+No API key is embedded in browser code. The workspace password stays in page memory; refresh requires login again. This shared-password workspace is intended for a small trusted team, not separate user accounts.
 
-See `docs/SOURCES.md` for exact upstream revisions and `docs/VALIDATION.md` for checks and limitations.
+## Navigation and compatibility
+
+The base URL opens the unified console. Previous `/research`, `/email-demo`, and `/scoring-rules.html` links redirect into its shared navigation. Fictional sample leads and standalone sample pages are hidden by default; their underlying data files remain for compatibility/testing. `/mcp` workbook tools and `/data`/`/templates` samples are disabled unless examples are explicitly enabled.
+
+Apollo integration currently means importing its exported CSV files. No direct Apollo API sync, automated sending, or writeback is included. Imported emails are research hints, not proof of verification. Discovered facts require supporting source excerpts. Research can still be incomplete or incorrect; company identity and contact eligibility require human review. Company-fit scoring and the 12-category email-template score are separate measures. Missing buyer-intent evidence is not inferred from ordinary news.
+
+## Validation
+
+22 automated tests pass, including a mocked 100-company batch, concurrency limits, pause/resume, retry-only-failed, restart recovery, CSV parsing, evidence filtering, protected routes, profile persistence and the research-to-saved-draft flow. Tests mock paid providers; they do not establish live OpenRouter accuracy, cost or availability. A paid live request was not performed for this update.

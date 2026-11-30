@@ -12,7 +12,8 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/index.js",
     "test": "node --test",
-    "example": "node src/example.js"
+    "example": "node src/example.js",
+    "dev": "node --env-file-if-exists=.env src/dev.js"
   },
   "engines": {
     "node": ">=22"

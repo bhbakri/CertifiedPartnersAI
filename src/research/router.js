@@ -1,33 +1,35 @@
 import express from 'express';
 import {z} from 'zod';
-import {randomUUID,timingSafeEqual} from 'node:crypto';
-import {mkdirSync,writeFileSync,readFileSync,readdirSync,renameSync} from 'node:fs';
-import {resolve,join} from 'node:path';
+import {timingSafeEqual} from 'node:crypto';
 import {importCSV} from './import.js';
 import {research,prepareResearch,researchBrief} from './engine.js';
-const inputSchema=z.object({company:z.string().trim().min(1).max(200),email:z.union([z.string().email().max(320),z.literal('')]).optional(),website:z.string().max(500).optional(),imported:z.array(z.record(z.string().max(2000))).max(500).optional(),profile_id:z.string().min(1).max(100)});
-export function researchRouter({getProfile,demoKey=process.env.EMAIL_DEMO_KEY,directory=process.env.RESEARCH_DATA_DIR||resolve('.runtime/research'),researchImpl=research}={}){
- const router=express.Router();let active=0,requests=[];
- function read(id){if(!/^[a-f0-9-]{36}$/.test(id))throw new Error('Unknown research record.');try{return JSON.parse(readFileSync(join(directory,id+'.json'),'utf8'));}catch{throw new Error('Research record not found. Run the research again.');}}
- router.brief=(id,sender,review)=>researchBrief(read(id),sender,review);
+import {ResearchStore,BatchRunner,csvExport} from './store.js';
+const inputSchema=z.object({company:z.string().trim().min(1).max(200),email:z.union([z.string().email().max(320),z.literal('')]).optional(),website:z.string().max(500).optional(),imported:z.array(z.record(z.string().max(2000))).max(500).optional()});
+const reviewSchema=z.object({contact_name:z.string().max(200).optional(),email:z.string().max(320).optional(),identity_confirmed:z.boolean().optional(),email_verified:z.boolean().optional(),no_opt_out:z.boolean().optional()});
+const senderSchema=z.object({name:z.string().max(200).optional(),company:z.string().max(200).optional(),offer:z.string().max(2000).optional()});
+const draftSchema=z.object({subject:z.string().trim().min(1).max(500),body:z.string().trim().min(1).max(30000)});
+export function researchRouter({getProfile,demoKey=process.env.EMAIL_DEMO_KEY,directory,researchImpl=research}={}){
+ const router=express.Router(),store=new ResearchStore(directory),runner=new BatchRunner({store,research:researchImpl,prepare:prepareResearch});router.runner=runner;router.store=store;
+ const brief=(r,sender,review)=>{const b=researchBrief(r,sender,review);const rules=r.prepared.profile.rules;const industries=r.facts.filter(f=>f.field==='industry').map(f=>f.value.toLowerCase());if(rules.industry.excluded.some(x=>industries.includes(x.toLowerCase())))b.email_status.reasons.push('Company industry is excluded by this research profile.');if(r.workflow?.stage==='rejected')b.email_status.reasons.push('Company was rejected in review.');b.email_status.eligible_for_email=!b.email_status.reasons.length;return b;};
+ router.brief=(id,sender,review)=>{const r=store.read(id);if(r.workflow?.stage==='approved')throw new Error('Reopen the approved draft before generating again.');return brief(r,sender||r.workflow?.sender||{},review||r.workflow?.review||{});};
+ router.saveGenerated=(id,output,sender,review)=>{const r=store.read(id);if(r.workflow?.stage==='approved')throw new Error('Reopen the approved draft first.');sender=sender||r.workflow?.sender||{};review=review||r.workflow?.review||{};const b=brief(r,sender,review);if(!b.email_status.eligible_for_email)throw new Error('Review changed during generation. Review the company again.');r.workflow={...r.workflow,review,sender,draft:{subject:output.subject,body:output.body},draft_notes:[...(output.review_notes||[]),...(output.unresolved_fields||[])],stage:'draft',updated_at:new Date().toISOString()};store.write(r);};
  router.use((req,res,next)=>{
-  res.set('Cache-Control','no-store');
-  if(!demoKey)return res.status(503).json({error:'Set EMAIL_DEMO_KEY in Render to protect research records.'});
-  const a=Buffer.from(req.get('X-Demo-Key')||''),b=Buffer.from(demoKey);
-  if(a.length!==b.length||!timingSafeEqual(a,b))return res.status(401).json({error:'Enter the correct demo password.'});next();
+  res.set('Cache-Control','no-store');if(!demoKey)return res.status(503).json({error:'Set EMAIL_DEMO_KEY in Render to protect your workspace.'});
+  const a=Buffer.from(req.get('X-Demo-Key')||''),b=Buffer.from(demoKey);if(a.length!==b.length||!timingSafeEqual(a,b))return res.status(401).json({error:'Enter the correct workspace password.'});next();
  });
- router.get('/history',(_req,res)=>{try{mkdirSync(directory,{recursive:true});const files=readdirSync(directory).filter(f=>/^[a-f0-9-]{36}\.json$/.test(f));const records=files.map(f=>{const r=read(f.slice(0,-5));return {id:r.id,company:r.input.company,created_at:r.created_at,identity:r.identity,profile:r.prepared.profile.name};}).sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,100);res.json({records});}catch{res.status(500).json({error:'Could not load research history.'});}});
- router.get('/records/:id',(req,res)=>{try{res.json(read(req.params.id));}catch(e){res.status(404).json({error:e.message});}});
- router.post('/import',(req,res)=>{try{const body=z.object({csv:z.string().max(800000),mapping:z.record(z.string().max(200)).optional()}).parse(req.body);res.json(importCSV(body.csv,body.mapping));}catch(e){res.status(400).json({error:e instanceof z.ZodError?'Invalid CSV request.':e.message});}});
- router.post('/run',async(req,res)=>{
-  const parsed=inputSchema.safeParse(req.body);if(!parsed.success)return res.status(400).json({error:'Provide a company name, valid optional email, and scoring profile.'});
-  requests=requests.filter(t=>Date.now()-t<60000);if(active>=2||requests.length>=10)return res.status(429).json({error:'Research limit reached. Retry in one minute.'});
-  active++;requests.push(Date.now());
-  try{
-   const profile=await getProfile(parsed.data.profile_id); // Snapshot at start, even if active profile changes later.
-   const record=await researchImpl(parsed.data);record.id=randomUUID();record.prepared=prepareResearch(record,profile);
-   mkdirSync(directory,{recursive:true});const path=join(directory,record.id+'.json');writeFileSync(path+'.tmp',JSON.stringify(record),{mode:0o600});renameSync(path+'.tmp',path);res.json(record);
-  }catch(e){const known=/^(Configure|Unsupported|Search service|No web|Research AI|Profile:)/.test(e.message);res.status(502).json({error:known?e.message:'Research could not finish or be saved. Check provider settings and retry.'});}finally{active--;}
- });
+ const summary=r=>({id:r.id,company:r.input.company,created_at:r.created_at,identity:r.identity,profile:r.prepared.profile.name,score:r.prepared.fit_score.total,template:r.prepared.template.id,stage:r.workflow?.stage||'review',batch_id:r.batch_id||null});
+ router.get('/history',(_req,res)=>res.json({records:store.all().map(summary)}));
+ router.get('/records/:id',(req,res)=>{try{res.json(store.read(req.params.id));}catch(e){res.status(404).json({error:e.message});}});
+ router.get('/batches',(_req,res)=>res.json({batches:store.all(true).map(({jobs,...b})=>({...b,total:jobs.length,counts:jobs.reduce((a,j)=>(a[j.status]=(a[j.status]||0)+1,a),{})}))}));
+ router.get('/batches/:id',(req,res)=>{try{res.json(store.read(req.params.id,true));}catch(e){res.status(404).json({error:e.message});}});
+ router.post('/batches',async(req,res)=>{try{if(researchImpl===research&&!process.env.OPENROUTER_API_KEY)return res.status(503).json({error:'Configure OPENROUTER_API_KEY before starting research.'});const b=z.object({name:z.string().trim().max(100).optional(),inputs:z.array(inputSchema).min(1).max(500),profile_id:z.string().min(1).max(100)}).parse(req.body);if(store.all(true).filter(b=>b.status==='running').length>=5)return res.status(429).json({error:'Five batches are already active. Pause one or wait for it to finish.'});const profile=await getProfile(b.profile_id);res.status(202).json(runner.create(b.inputs,profile,b.name));}catch(e){res.status(400).json({error:e instanceof z.ZodError?'Check company names and email formats. Batches accept 1–500 companies.':e.message});}});
+ router.post('/batches/:id/:action',(req,res)=>{try{res.json(runner.control(req.params.id,req.params.action));}catch(e){res.status(400).json({error:e.message});}});
+ router.post('/import',(req,res)=>{try{const b=z.object({csv:z.string().max(800000),mapping:z.record(z.string().max(200)).optional()}).parse(req.body);res.json(importCSV(b.csv,b.mapping));}catch(e){res.status(400).json({error:e instanceof z.ZodError?'Invalid CSV request.':e.message});}});
+ router.post('/records/:id/review',(req,res)=>{try{const b=z.object({review:reviewSchema,sender:senderSchema.optional()}).parse(req.body),r=store.read(req.params.id);if(r.workflow?.stage==='approved')return res.status(409).json({error:'Reopen the approved draft before changing its review.'});const changed=JSON.stringify(r.workflow?.review)!==JSON.stringify(b.review)||JSON.stringify(r.workflow?.sender)!==JSON.stringify(b.sender||{});r.workflow={...r.workflow,...(changed?{draft:null,draft_notes:[]}:{}),review:b.review,sender:b.sender||{},stage:'review',updated_at:new Date().toISOString()};store.write(r);res.json({record:r,brief:brief(r,b.sender,b.review)});}catch(e){res.status(400).json({error:e instanceof z.ZodError?'Invalid review details.':e.message});}});
+ router.post('/records/:id/stage',(req,res)=>{try{const {stage}=z.object({stage:z.enum(['review','rejected','approved'])}).parse(req.body),r=store.read(req.params.id);if(stage==='approved'){const b=brief(r,r.workflow?.sender||{},r.workflow?.review||{});if(!b.email_status.eligible_for_email)return res.status(409).json({error:b.email_status.reasons.join(' ')});const draft=draftSchema.safeParse(r.workflow?.draft);if(!draft.success||/\[[^\]]+\]|\{\{/.test(draft.data.subject+draft.data.body))return res.status(409).json({error:'Complete the draft and replace placeholders before approval.'});}r.workflow={...r.workflow,stage,updated_at:new Date().toISOString()};store.write(r);res.json(r);}catch(e){res.status(400).json({error:e instanceof z.ZodError?'Invalid review action.':e.message});}});
+ router.post('/records/:id/draft',(req,res)=>{try{const draft=draftSchema.parse(req.body),r=store.read(req.params.id);if(['rejected','approved'].includes(r.workflow?.stage))return res.status(409).json({error:'Reopen this company before editing its draft.'});r.workflow={...r.workflow,draft,stage:'draft',updated_at:new Date().toISOString()};store.write(r);res.json(r);}catch(e){res.status(400).json({error:e instanceof z.ZodError?'Provide a subject and email body.':e.message});}});
+ router.get('/export',(req,res)=>{try{let records=store.all();if(req.query.batch_id){store.read(req.query.batch_id,true);records=records.filter(r=>r.batch_id===req.query.batch_id);}if(req.query.id)records=[store.read(req.query.id)];if(req.query.format==='csv'){res.attachment('company-research.csv').type('text/csv').send(csvExport(records));}else{res.attachment('company-research.json').json({exported_at:new Date().toISOString(),records});}}catch(e){res.status(400).json({error:e.message});}});
+ router.post('/rescore',async(req,res)=>{try{const {profile_id}=z.object({profile_id:z.string().min(1)}).parse(req.body),p=await getProfile(profile_id);let count=0;for(const r of store.all()){if(['approved','rejected'].includes(r.workflow?.stage))continue;r.prepared=prepareResearch(r,p);store.write(r);count++;}res.json({count});}catch(e){res.status(400).json({error:e.message});}});
+ router.use((err,_req,res,_next)=>res.status(500).json({error:'Could not read or save workspace data. Check persistent storage.'}));
  return router;
 }

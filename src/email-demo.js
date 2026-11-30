@@ -17,7 +17,7 @@ const outputSchema = {
   properties:{subject:{type:'string'},body:{type:'string'},unresolved_fields:{type:'array',items:{type:'string'}},review_notes:{type:'array',items:{type:'string'}}},
   required:['subject','body','unresolved_fields','review_notes']
 };
-export function emailDemoRouter({apiKey=process.env.OPENAI_API_KEY,demoKey=process.env.EMAIL_DEMO_KEY,model=process.env.EMAIL_MODEL || 'gpt-4o-mini',openrouterKey=process.env.OPENROUTER_API_KEY,openrouterModel=process.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini',allowedModels=process.env.OPENROUTER_MODELS,resolveResearchBrief,fetchImpl=fetch}={}) {
+export function emailDemoRouter({apiKey=process.env.OPENAI_API_KEY,demoKey=process.env.EMAIL_DEMO_KEY,model=process.env.EMAIL_MODEL || 'gpt-4o-mini',openrouterKey=process.env.OPENROUTER_API_KEY,openrouterModel=process.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini',allowedModels=process.env.OPENROUTER_MODELS,resolveResearchBrief,saveResearchDraft,hideExamples=false,fetchImpl=fetch}={}) {
   const router=express.Router();
   let requests=[],active=0;
   const defaultProvider=openrouterKey?'openrouter':'openai';
@@ -45,7 +45,7 @@ export function emailDemoRouter({apiKey=process.env.OPENAI_API_KEY,demoKey=proce
     catch{res.status(502).json({error:'Unable to load OpenRouter models. Retry shortly or check the server key.'});}
   });
   router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
-  router.get('/cases',(_req,res)=>res.json({configured:!!((apiKey||openrouterKey)&&demoKey),model,defaultProvider,providers:[...(openrouterKey?['openrouter']:[]),...(apiKey?['openai']:[])],cases:cases.map(c=>{
+  router.get('/cases',(_req,res)=>res.json({configured:!!((apiKey||openrouterKey)&&demoKey),model,defaultProvider,providers:[...(openrouterKey?['openrouter']:[]),...(apiKey?['openai']:[])],cases:(hideExamples?[]:cases).map(c=>{
     const b=buildBrief(c['Case ID']);
     return {id:b.case_id,company:c.Company,score:b.selection.score,template:b.template.id,eligible:b.email_status.eligible_for_email};
   })}));
@@ -58,7 +58,7 @@ export function emailDemoRouter({apiKey=process.env.OPENAI_API_KEY,demoKey=proce
       if(!resolveResearchBrief){res.status(503).json({error:'Research briefs are not configured.'});return;}
       try{return resolveResearchBrief(parsed.data.research_id,parsed.data.sender,parsed.data.review);}catch(e){res.status(404).json({error:e.message});return;}
     }
-    if(!cases.some(c=>c['Case ID']===parsed.data.case_id)){res.status(404).json({error:'Unknown case.'});return;}
+    if(hideExamples||!cases.some(c=>c['Case ID']===parsed.data.case_id)){res.status(404).json({error:'Unknown case.'});return;}
     return buildBrief(parsed.data.case_id,parsed.data.sender);
   }
   router.post('/brief',(req,res)=>{const b=getBrief(req,res);if(b)res.json(b);});
@@ -101,6 +101,7 @@ export function emailDemoRouter({apiKey=process.env.OPENAI_API_KEY,demoKey=proce
       try{output=draftSchema.parse(JSON.parse(choice.message.content));}catch{return res.status(502).json({error:'The AI response was not a valid draft. Try again.'});}
       if(/\{\{[^}]+\}\}/.test(output.body+output.subject))return res.status(502).json({error:'The AI left unresolved template tokens. Try again.'});
       for(const value of (output.subject+'\n'+output.body).match(/\[[^\]\n]+\]/g)||[])if(!output.unresolved_fields.includes(value))output.unresolved_fields.push(value);
+      if(req.body.research_id&&saveResearchDraft)await saveResearchDraft(req.body.research_id,output,brief.data.sender,req.body.review);
       res.json({...output,case_id:brief.case_id,template:brief.template.id,score:brief.selection.score,provider,requested_model:selectedModel,model:result.model||selectedModel,elapsed_seconds:Math.round((performance.now()-started)/10)/100,draft_only:true,warnings:brief.warnings});
     }catch(error){res.status(error.name==='TimeoutError'?504:502).json({error:error.name==='TimeoutError'?'Generation timed out after 60 seconds. Try again.':'Could not reach the AI provider. Try again.'});}
     finally{active--;}

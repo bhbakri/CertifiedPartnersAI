@@ -23,7 +23,9 @@ test('all workbook cases join correctly and retain all eight sheets', () => {
  assert.ok(cases.some(c=>!buildBrief(c['Case ID']).email_status.eligible_for_email));
 });
 test('real MCP client initialization, discovery, call, errors and HTTP gates', async () => {
- const http=createApp({token:'test-secret'}).listen(0,'127.0.0.1'); await new Promise(r=>http.once('listening',r));
+ const previous=process.env.ENABLE_EXAMPLES;process.env.ENABLE_EXAMPLES='true';
+ const app=createApp({token:'test-secret'});
+ const http=app.listen(0,'127.0.0.1'); await new Promise(r=>http.once('listening',r));
  const base='http://127.0.0.1:'+http.address().port;
  const client=new Client({name:'integration-test',version:'1.0.0'});
  try {
@@ -36,5 +38,5 @@ test('real MCP client initialization, discovery, call, errors and HTTP gates', a
   const r=await client.callTool({name:'prepare_email_brief',arguments:{case_id:'CASE-001',sender:{name:'Bassem'}}});
   assert.equal(r.structuredContent.case_id,'CASE-001');assert.equal(r.structuredContent.data.sender.name,'Bassem');
   assert.equal((await client.callTool({name:'prepare_email_brief',arguments:{case_id:'bad'}})).isError,true);
- } finally {await client.close();await new Promise(r=>http.close(r));}
+ } finally {app.locals.researchRunner.close();if(previous===undefined)delete process.env.ENABLE_EXAMPLES;else process.env.ENABLE_EXAMPLES=previous;await client.close();await new Promise(r=>http.close(r));}
 });
