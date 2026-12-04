@@ -1,11 +1,27 @@
+import {contactOptions,effectiveFacts} from './contacts.js';
 import {prospectStatus,classifyResearch} from './prospects.js';
-import {mkdirSync,readFileSync,readdirSync,writeFileSync,renameSync,existsSync} from 'node:fs';
+import {mkdirSync,readFileSync,readdirSync,writeFileSync,renameSync,existsSync,unlinkSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {randomUUID} from 'node:crypto';
 export class ResearchStore {
  constructor(directory=process.env.RESEARCH_DATA_DIR||resolve('.runtime/research')){this.directory=directory;this.batchDir=join(directory,'batches');mkdirSync(this.batchDir,{recursive:true});}
  path(id,batch=false){if(!/^[a-f0-9-]{36}$/.test(id))throw new Error('Record not found.');return join(batch?this.batchDir:this.directory,id+'.json');}
  write(value,batch=false){const path=this.path(value.id,batch);writeFileSync(path+'.tmp',JSON.stringify(value),{mode:0o600});renameSync(path+'.tmp',path);return value;}
+ writeMany(records){
+  // Keep before-images for recovery; validate/stage every file before changing records.
+  if(!records.length)return;
+  const backupDir=join(this.directory,'update-backups',randomUUID());mkdirSync(backupDir,{recursive:true});
+  const originals=records.map(r=>({id:r.id,bytes:readFileSync(this.path(r.id),'utf8')}));
+  for(const old of originals)writeFileSync(join(backupDir,old.id+'.json'),old.bytes,{mode:0o600});
+  const staged=[];
+  try{
+   for(const r of records){const path=this.path(r.id)+'.update';writeFileSync(path,JSON.stringify(r),{mode:0o600});staged.push(path);}
+   for(let i=0;i<records.length;i++)renameSync(staged[i],this.path(records[i].id));
+  }catch(e){
+   for(const old of originals){const path=this.path(old.id);writeFileSync(path+'.restore',old.bytes,{mode:0o600});renameSync(path+'.restore',path);}
+   throw e;
+  }finally{for(const path of staged)if(existsSync(path))unlinkSync(path);}
+ }
  read(id,batch=false){try{return JSON.parse(readFileSync(this.path(id,batch),'utf8'));}catch{throw new Error('Record not found.');}}
  has(id){return existsSync(this.path(id));}
  all(batch=false){return readdirSync(batch?this.batchDir:this.directory).filter(f=>/^[a-f0-9-]{36}\.json$/.test(f)).map(f=>this.read(f.slice(0,-5),batch)).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));}
@@ -41,4 +57,14 @@ export class BatchRunner {
  async idle(){if(this.timer||this.active||this.store.all(true).some(b=>b.status==='running'&&b.jobs.some(j=>j.status==='pending')))await new Promise(r=>this.waiters.push(r));}
  close(){this.closed=true;if(this.timer)clearTimeout(this.timer);this.timer=null;}
 }
-export function csvExport(records){const quote=value=>'"'+String(value??'').replace(/^(?:\s*[=+@\-]|[\t\r\n])/,"'$&").replaceAll('"','""')+'"';const rows=[['Company','Status','Identity','Profile','Fit score','Template','Email','Contact','Industry','Location','Employees','Phones','Sources','Research ID','Draft subject','Draft body','Prospect status','Fit group','Prospect notes','Follow-up date']];for(const r of records){const values=f=>r.facts.filter(x=>x.field===f).map(x=>x.value).join('; ');rows.push([r.input.company,r.workflow?.stage||'review',r.identity,r.prepared.profile.name,r.prepared.fit_score.total,r.prepared.template.id,r.workflow?.review?.email||values('email')||r.input.email,r.workflow?.review?.contact_name||values('contact_name'),values('industry'),values('location'),values('employees'),values('phone'),r.sources.map(s=>s.url).filter(Boolean).join('; '),r.id,r.workflow?.draft?.subject||'',r.workflow?.draft?.body||'',prospectStatus(r),classifyResearch(r).group,r.workflow?.prospect_notes||'',r.workflow?.follow_up||'']);}return '\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\r\n');}
+export function csvExport(records){
+ const quote=value=>'"'+String(value??'').replace(/^(?:\s*[=+@\-]|[\t\r\n])/,"'$&").replaceAll('"','""')+'"';
+ const rows=[['Company','Website','Status','Identity','Profile','Fit score','Template','Email','Contact','Job Title','Phone','Contact origin','Contact notes','Industry','Location','Employees','Revenue','Technologies','Focus','Sources','Research ID','Draft subject','Draft body','Prospect status','Fit group','Prospect notes','Follow-up date','Draft requires review','Manual contacts JSON']];
+ for(const r of records){
+  const values=f=>[...new Set(effectiveFacts(r).filter(x=>x.field===f).map(x=>x.value))].join('; ');
+  const contacts=contactOptions(r);
+  // One row per contact preserves name/email relationships and supports CSV re-import.
+  for(const c of contacts.length?contacts:[{}])rows.push([r.input.company,r.input.website||values('website'),r.workflow?.stage||'review',r.identity,r.prepared.profile.name,r.prepared.fit_score.total,r.prepared.template.id,c.email||'',c.name||'',c.role||'',c.phone||values('phone'),(c.origins||[]).join('; '),c.notes||'',values('industry'),values('location'),values('employees'),values('revenue'),values('technologies'),values('focus'),r.sources.map(s=>s.url).filter(Boolean).join('; '),r.id,r.workflow?.draft?.subject||'',r.workflow?.draft?.body||'',prospectStatus(r),classifyResearch(r).group,r.workflow?.prospect_notes||'',r.workflow?.follow_up||'',r.workflow?.draft_requires_review?'yes':'no',JSON.stringify(r.manual_contacts||[])]);
+ }
+ return '\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\r\n');
+}

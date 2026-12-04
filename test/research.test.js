@@ -78,6 +78,6 @@ test('research records are protected, persist across router restart, and feed th
   assert.equal((await req('/research/records/'+id+'/stage',{stage:'approved'})).status,200);
   assert.equal((await req('/research/records/'+id+'/draft',{subject:'x',body:'x'})).status,409);
   await req('/research/records/'+id+'/stage',{stage:'review'});
-  const changed=await req('/research/records/'+id+'/review',{review:{email:'team@example.com'},sender:{}});assert.equal(changed.data.record.workflow.draft,null);
+  const changed=await req('/research/records/'+id+'/review',{review:{email:'team@example.com'},sender:{}});assert.equal(changed.data.record.workflow.draft.body,'Hello Maya');assert.equal(changed.data.record.workflow.draft_requires_review,true);
  }finally{await stop();rmSync(dir,{recursive:true,force:true});}
 });
