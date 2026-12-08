@@ -1,0 +1,21 @@
+services:
+  workspace:
+    build: .
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOST: 0.0.0.0
+      ENABLE_EXAMPLES: "false"
+      RESEARCH_DATA_DIR: /var/data/research
+      DASHBOARD_STATE_FILE: /var/data/dashboard.json
+      SHUTDOWN_TIMEOUT_MS: "10000"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - workspace-data:/var/data
+    stop_grace_period: 15s
+volumes:
+  workspace-data:

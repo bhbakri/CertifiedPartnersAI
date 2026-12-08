@@ -1,0 +1,6 @@
+node_modules
+.runtime
+backups
+docs/archive
+
+docs/validation/

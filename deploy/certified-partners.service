@@ -1,0 +1,27 @@
+# Install as /etc/systemd/system/certified-partners.service after editing paths.
+[Unit]
+Description=Certified Partners Outreach Workspace
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=certified-partners
+Group=certified-partners
+WorkingDirectory=/opt/certified-partners
+EnvironmentFile=/etc/certified-partners.env
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+ExecStart=/usr/bin/node /opt/certified-partners/src/index.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/certified-partners
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,46 @@
+
+> outreach-mcp@1.0.0 test
+> node --test
+
+✔ 100-company batch limits concurrency, saves successful results, and retries only failures (329.633245ms)
+✔ pause stops new jobs, resume preserves successes, cancellation saves in-flight work (11.565135ms)
+✔ restart pauses paid work, recovers saved results, and does not repeat successful jobs (5.612283ms)
+✔ deduplication retains contact hints and exports neutralize spreadsheet formulas (1.261192ms)
+✔ graceful shutdown pauses pending jobs and saves in-flight work without scheduling another request (3.292956ms)
+✔ unified console hides sample pages and protects real records and profile edits (126.656796ms)
+✔ literal source recovery keeps general emails, excludes third parties, invents no links and is idempotent (8.253752ms)
+✔ CSV previews normalize names/domains, keep blanks, flag ambiguity and do not create records (11.001617ms)
+✔ local contact CRUD, recovery, CSV preview/confirm, exports, stale guards and persistence make zero research calls (224.144341ms)
+✔ generation refuses to overwrite a company changed while the provider was running (4.90929ms)
+✔ dashboard shares saved rules, persists across restart and gates demo approvals (242.538377ms)
+✔ profile write failures are returned as errors and do not silently change persisted rules (25.895071ms)
+✔ email demo reuses real brief and blocks ineligible cases before provider call (94.249371ms)
+✔ unconfigured demo permits preview without pretending to generate (16.70931ms)
+✔ provider failure and malformed output give safe errors (15.078705ms)
+✔ OpenRouter catalog filters models, caches results and routes chosen model with server credentials (22.018437ms)
+✔ OpenRouter catalog failures fail closed; unconfigured providers cannot generate (15.323865ms)
+✔ email generation forwards the source revision and reports a stale-save conflict (16.915383ms)
+✔ configuration rejects invalid startup values without requiring paid provider credentials (1.929423ms)
+✔ offline snapshot roundtrip preserves records, batches, before-images and profile bytes (8.209657ms)
+✔ restore validates checksums and traversal before writing any destination (1.243125ms)
+✔ profiles migrate, isolate rules, rescore open leads, persist and protect active profile (289.700697ms)
+✔ fit grouping respects profile boundaries, exclusions and identity uncertainty (1.999637ms)
+✔ prospect decisions save without email, persist, export and remain independent of draft approval (138.757303ms)
+✔ Apollo CSV supports BOM, quotes, multiline fields, merging, mapping and suppression (6.636456ms)
+✔ evidence validation rejects fabricated quotes, values and source IDs (2.796697ms)
+✔ research uses only OpenRouter for search and extraction with bounded tool use (4.242115ms)
+✔ citation parser accepts nested and flat excerpts, merges URLs and rejects unsafe or empty sources (0.272169ms)
+✔ OpenRouter missing excerpts and incomplete searches block extraction without silent fallback (0.938088ms)
+✔ scores use profile rules without converting news to intent; drafting requires review and respects suppression (4.706302ms)
+✔ research records are protected, persist across router restart, and feed the existing generator (92.87403ms)
+✔ all template boundaries, missing sentinels, zero and duplicate facts (1.32771ms)
+✔ all workbook cases join correctly and retain all eight sheets (1.975441ms)
+✔ real MCP client initialization, discovery, call, errors and HTTP gates (111.33315ms)
+ℹ tests 34
+ℹ suites 0
+ℹ pass 34
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 922.302685

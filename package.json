@@ -3,7 +3,7 @@
     "@modelcontextprotocol/sdk": "^1.32.1",
     "csv-parse": "^7.0.3",
     "express": "^5.3.0",
-    "zod": "^3.25.76"
+    "zod": "4.6.7"
   },
   "name": "outreach-mcp",
   "version": "1.0.0",
@@ -13,9 +13,18 @@
     "start": "node --env-file-if-exists=.env src/index.js",
     "test": "node --test",
     "example": "node src/example.js",
-    "dev": "node --env-file-if-exists=.env src/dev.js"
+    "dev": "node --env-file-if-exists=.env src/dev.js",
+    "check": "node scripts/check-syntax.js",
+    "check:config": "node --env-file-if-exists=.env scripts/check-config.js",
+    "storage": "node --env-file-if-exists=.env scripts/storage.js",
+    "format": "prettier --write src scripts test public/console.js public/console.html public/console.css docs README.md",
+    "format:check": "prettier --check src scripts test public/console.js public/console.html public/console.css docs README.md"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.16.0"
+  },
+  "description": "Company research, evidence review, prospect management and human-approved email drafting.",
+  "devDependencies": {
+    "prettier": "3.6.2"
   }
 }

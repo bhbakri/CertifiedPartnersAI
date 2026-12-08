@@ -1,0 +1,234 @@
+TAP version 13
+# (node:608) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: 100-company batch limits concurrency, saves successful results, and retries only failures
+ok 1 - 100-company batch limits concurrency, saves successful results, and retries only failures
+  ---
+  duration_ms: 313.633162
+  type: 'test'
+  ...
+# Subtest: pause stops new jobs, resume preserves successes, cancellation saves in-flight work
+ok 2 - pause stops new jobs, resume preserves successes, cancellation saves in-flight work
+  ---
+  duration_ms: 6.736867
+  type: 'test'
+  ...
+# Subtest: restart pauses paid work, recovers saved results, and does not repeat successful jobs
+ok 3 - restart pauses paid work, recovers saved results, and does not repeat successful jobs
+  ---
+  duration_ms: 4.910918
+  type: 'test'
+  ...
+# Subtest: deduplication retains contact hints and exports neutralize spreadsheet formulas
+ok 4 - deduplication retains contact hints and exports neutralize spreadsheet formulas
+  ---
+  duration_ms: 0.7149
+  type: 'test'
+  ...
+# Subtest: graceful shutdown pauses pending jobs and saves in-flight work without scheduling another request
+ok 5 - graceful shutdown pauses pending jobs and saves in-flight work without scheduling another request
+  ---
+  duration_ms: 3.244963
+  type: 'test'
+  ...
+# (node:609) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: unified console hides sample pages and protects real records and profile edits
+ok 6 - unified console hides sample pages and protects real records and profile edits
+  ---
+  duration_ms: 100.404595
+  type: 'test'
+  ...
+# (node:610) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: literal source recovery keeps general emails, excludes third parties, invents no links and is idempotent
+ok 7 - literal source recovery keeps general emails, excludes third parties, invents no links and is idempotent
+  ---
+  duration_ms: 7.172176
+  type: 'test'
+  ...
+# Subtest: CSV previews normalize names/domains, keep blanks, flag ambiguity and do not create records
+ok 8 - CSV previews normalize names/domains, keep blanks, flag ambiguity and do not create records
+  ---
+  duration_ms: 10.664521
+  type: 'test'
+  ...
+# Subtest: local contact CRUD, recovery, CSV preview/confirm, exports, stale guards and persistence make zero research calls
+ok 9 - local contact CRUD, recovery, CSV preview/confirm, exports, stale guards and persistence make zero research calls
+  ---
+  duration_ms: 160.807198
+  type: 'test'
+  ...
+# Subtest: generation refuses to overwrite a company changed while the provider was running
+ok 10 - generation refuses to overwrite a company changed while the provider was running
+  ---
+  duration_ms: 3.491875
+  type: 'test'
+  ...
+# (node:611) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: dashboard shares saved rules, persists across restart and gates demo approvals
+ok 11 - dashboard shares saved rules, persists across restart and gates demo approvals
+  ---
+  duration_ms: 128.20808
+  type: 'test'
+  ...
+# Subtest: profile write failures are returned as errors and do not silently change persisted rules
+ok 12 - profile write failures are returned as errors and do not silently change persisted rules
+  ---
+  duration_ms: 18.440484
+  type: 'test'
+  ...
+# (node:622) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: email demo reuses real brief and blocks ineligible cases before provider call
+ok 13 - email demo reuses real brief and blocks ineligible cases before provider call
+  ---
+  duration_ms: 98.456967
+  type: 'test'
+  ...
+# Subtest: unconfigured demo permits preview without pretending to generate
+ok 14 - unconfigured demo permits preview without pretending to generate
+  ---
+  duration_ms: 11.834469
+  type: 'test'
+  ...
+# Subtest: provider failure and malformed output give safe errors
+ok 15 - provider failure and malformed output give safe errors
+  ---
+  duration_ms: 13.64777
+  type: 'test'
+  ...
+# Subtest: OpenRouter catalog filters models, caches results and routes chosen model with server credentials
+ok 16 - OpenRouter catalog filters models, caches results and routes chosen model with server credentials
+  ---
+  duration_ms: 21.142449
+  type: 'test'
+  ...
+# Subtest: OpenRouter catalog failures fail closed; unconfigured providers cannot generate
+ok 17 - OpenRouter catalog failures fail closed; unconfigured providers cannot generate
+  ---
+  duration_ms: 17.221475
+  type: 'test'
+  ...
+# Subtest: email generation forwards the source revision and reports a stale-save conflict
+ok 18 - email generation forwards the source revision and reports a stale-save conflict
+  ---
+  duration_ms: 6.991841
+  type: 'test'
+  ...
+# (node:628) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: configuration rejects invalid startup values without requiring paid provider credentials
+ok 19 - configuration rejects invalid startup values without requiring paid provider credentials
+  ---
+  duration_ms: 1.472911
+  type: 'test'
+  ...
+# Subtest: offline snapshot roundtrip preserves records, batches, before-images and profile bytes
+ok 20 - offline snapshot roundtrip preserves records, batches, before-images and profile bytes
+  ---
+  duration_ms: 7.772237
+  type: 'test'
+  ...
+# Subtest: restore validates checksums and traversal before writing any destination
+ok 21 - restore validates checksums and traversal before writing any destination
+  ---
+  duration_ms: 1.14462
+  type: 'test'
+  ...
+# (node:634) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: profiles migrate, isolate rules, rescore open leads, persist and protect active profile
+ok 22 - profiles migrate, isolate rules, rescore open leads, persist and protect active profile
+  ---
+  duration_ms: 183.566986
+  type: 'test'
+  ...
+# (node:640) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: fit grouping respects profile boundaries, exclusions and identity uncertainty
+ok 23 - fit grouping respects profile boundaries, exclusions and identity uncertainty
+  ---
+  duration_ms: 1.826841
+  type: 'test'
+  ...
+# Subtest: prospect decisions save without email, persist, export and remain independent of draft approval
+ok 24 - prospect decisions save without email, persist, export and remain independent of draft approval
+  ---
+  duration_ms: 140.532768
+  type: 'test'
+  ...
+# (node:672) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: Apollo CSV supports BOM, quotes, multiline fields, merging, mapping and suppression
+ok 25 - Apollo CSV supports BOM, quotes, multiline fields, merging, mapping and suppression
+  ---
+  duration_ms: 4.820946
+  type: 'test'
+  ...
+# Subtest: evidence validation rejects fabricated quotes, values and source IDs
+ok 26 - evidence validation rejects fabricated quotes, values and source IDs
+  ---
+  duration_ms: 2.330741
+  type: 'test'
+  ...
+# Subtest: research uses only OpenRouter for search and extraction with bounded tool use
+ok 27 - research uses only OpenRouter for search and extraction with bounded tool use
+  ---
+  duration_ms: 3.744841
+  type: 'test'
+  ...
+# Subtest: citation parser accepts nested and flat excerpts, merges URLs and rejects unsafe or empty sources
+ok 28 - citation parser accepts nested and flat excerpts, merges URLs and rejects unsafe or empty sources
+  ---
+  duration_ms: 0.272469
+  type: 'test'
+  ...
+# Subtest: OpenRouter missing excerpts and incomplete searches block extraction without silent fallback
+ok 29 - OpenRouter missing excerpts and incomplete searches block extraction without silent fallback
+  ---
+  duration_ms: 4.248169
+  type: 'test'
+  ...
+# Subtest: scores use profile rules without converting news to intent; drafting requires review and respects suppression
+ok 30 - scores use profile rules without converting news to intent; drafting requires review and respects suppression
+  ---
+  duration_ms: 5.092575
+  type: 'test'
+  ...
+# Subtest: research records are protected, persist across router restart, and feed the existing generator
+ok 31 - research records are protected, persist across router restart, and feed the existing generator
+  ---
+  duration_ms: 98.22791
+  type: 'test'
+  ...
+# (node:684) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: all template boundaries, missing sentinels, zero and duplicate facts
+ok 32 - all template boundaries, missing sentinels, zero and duplicate facts
+  ---
+  duration_ms: 1.414226
+  type: 'test'
+  ...
+# Subtest: all workbook cases join correctly and retain all eight sheets
+ok 33 - all workbook cases join correctly and retain all eight sheets
+  ---
+  duration_ms: 2.428364
+  type: 'test'
+  ...
+# Subtest: real MCP client initialization, discovery, call, errors and HTTP gates
+ok 34 - real MCP client initialization, discovery, call, errors and HTTP gates
+  ---
+  duration_ms: 94.821942
+  type: 'test'
+  ...
+1..34
+# tests 34
+# suites 0
+# pass 34
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 827.219393

@@ -1,20 +1,29 @@
+# Optional Blueprint for a NEW paid, persistent service.
+# Existing services: follow docs/DEPLOYMENT.md; this file does not migrate data.
 services:
   - type: web
-    name: outreach-mcp
+    name: certified-partners-workspace
     runtime: node
-    buildCommand: npm ci
+    plan: starter
+    buildCommand: npm ci --omit=dev
     startCommand: npm start
     healthCheckPath: /health
+    disk:
+      name: workspace-data
+      mountPath: /var/data
+      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production
       - key: NODE_VERSION
-        value: 22
+        value: "22"
       - key: EMAIL_DEMO_KEY
         sync: false
       - key: OPENROUTER_API_KEY
         sync: false
       - key: ENABLE_EXAMPLES
         value: "false"
-# Attach persistent storage separately and configure RESEARCH_DATA_DIR and
-# DASHBOARD_STATE_FILE as described in README.md before relying on saved data.
+      - key: RESEARCH_DATA_DIR
+        value: /var/data/research
+      - key: DASHBOARD_STATE_FILE
+        value: /var/data/dashboard.json

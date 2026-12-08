@@ -1,0 +1,4 @@
+# Replace this hostname with one whose DNS points to your server.
+outreach.example.com {
+    reverse_proxy 127.0.0.1:3000
+}

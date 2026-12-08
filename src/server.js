@@ -1,38 +1,45 @@
-import express from 'express';
-import { researchRouter } from './research/router.js';
-import { emailDemoRouter } from './email-demo.js';
-import { fileURLToPath } from 'node:url';
-import { dashboardRouter } from './dashboard/router.js';
-import { timingSafeEqual } from 'node:crypto';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { z } from 'zod';
-import { buildBrief, cases, workbook } from './selection.js';
-import { templates } from './templates.js';
-//gugjgjugujjgujgju
-const reply = value => ({
-  content: [{ type: 'text', text: JSON.stringify(value, null, 2) }],
-  structuredContent: value
+import express from "express";
+import { researchRouter } from "./research/router.js";
+import { emailDemoRouter } from "./email-demo.js";
+import { fileURLToPath } from "node:url";
+import { dashboardRouter } from "./dashboard/router.js";
+import { timingSafeEqual } from "node:crypto";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { z } from "zod";
+import { buildBrief, cases, workbook } from "./selection.js";
+import { templates } from "./templates.js";
+const reply = (value) => ({
+  content: [{ type: "text", text: JSON.stringify(value, null, 2) }],
+  structuredContent: value,
 });
 
 function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, character => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;'
-  })[character]);
+  return String(value).replace(
+    /[&<>"']/g,
+    (character) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[character],
+  );
 }
 
 function createHomepage() {
   const endpoints = [
-    ['/', 'GET', 'Lead review dashboard'],
-    ['/reference', 'GET', 'Templates, endpoints, and workbook reference'],
-    ['/health', 'GET', 'Server health check'],
-    ['/templates', 'GET', 'All email templates as JSON'],
-    ['/data', 'GET', 'Complete example data as JSON'],
-    ['/mcp', 'POST', 'AI connection endpoint; existing demo authentication policy']
+    ["/", "GET", "Lead review dashboard"],
+    ["/reference", "GET", "Templates, endpoints, and workbook reference"],
+    ["/health", "GET", "Server health check"],
+    ["/templates", "GET", "All email templates as JSON"],
+    ["/data", "GET", "Complete example data as JSON"],
+    [
+      "/mcp",
+      "POST",
+      "AI connection endpoint; existing demo authentication policy",
+    ],
   ];
 
   return `
@@ -121,12 +128,16 @@ function createHomepage() {
                 </tr>
               </thead>
               <tbody>
-                ${endpoints.map(([path, method, description]) => `
+                ${endpoints
+                  .map(
+                    ([path, method, description]) => `
                   <tr>
                     <td>
-                      ${method === 'GET'
-                        ? `<a href="${path}">${path}</a>`
-                        : `<code>${path}</code>`}
+                      ${
+                        method === "GET"
+                          ? `<a href="${path}">${path}</a>`
+                          : `<code>${path}</code>`
+                      }
                     </td>
                     <td>${method}</td>
                     <td>
@@ -137,7 +148,9 @@ function createHomepage() {
                       </button>
                     </td>
                   </tr>
-                `).join('')}
+                `,
+                  )
+                  .join("")}
               </tbody>
             </table>
           </div>
@@ -158,7 +171,9 @@ function createHomepage() {
           <code>src/templates.js</code>.
         </p>
 
-        ${templates.map(template => `
+        ${templates
+          .map(
+            (template) => `
           <article>
             <h3>${escapeHtml(template.name)}</h3>
             <p>
@@ -173,7 +188,9 @@ function createHomepage() {
               <pre>${escapeHtml(JSON.stringify(template, null, 2))}</pre>
             </details>
           </article>
-        `).join('')}
+        `,
+          )
+          .join("")}
 
         <h2>Example data</h2>
         <p>
@@ -182,17 +199,21 @@ function createHomepage() {
         </p>
         <p>
           This page publicly displays fictional test data.
-          Set <code>ENABLE_PREVIEW=false</code> before adding private records.
+          Set <code>ENABLE_EXAMPLES=false</code> before adding private records.
         </p>
 
-        ${Object.entries(workbook.sheets).map(([name, records]) => `
+        ${Object.entries(workbook.sheets)
+          .map(
+            ([name, records]) => `
           <details>
             <summary>
               ${escapeHtml(name)} — ${records.length} records
             </summary>
             <pre>${escapeHtml(JSON.stringify(records, null, 2))}</pre>
           </details>
-        `).join('')}
+        `,
+          )
+          .join("")}
 
         <details>
           <summary>
@@ -227,56 +248,60 @@ function createHomepage() {
 
 function createServer() {
   const server = new McpServer({
-    name: 'outreach-template-server',
-    version: '1.0.0'
+    name: "outreach-template-server",
+    version: "1.0.0",
   });
 
   const annotations = {
     readOnlyHint: true,
     destructiveHint: false,
-    openWorldHint: false
+    openWorldHint: false,
   };
 
   server.registerTool(
-    'list_outreach_cases',
+    "list_outreach_cases",
     {
-      description: 'List synthetic cases and their identifiers.',
-      annotations
+      description: "List synthetic cases and their identifiers.",
+      annotations,
     },
-    async () => reply({
-      cases: cases.map(record => ({
-        case_id: record['Case ID'],
-        company: record.Company,
-        relationship: record['Relationship Type']
-      }))
-    })
+    async () =>
+      reply({
+        cases: cases.map((record) => ({
+          case_id: record["Case ID"],
+          company: record.Company,
+          relationship: record["Relationship Type"],
+        })),
+      }),
   );
 
   server.registerTool(
-    'list_email_templates',
-    {
-      description: 'List the four editable email templates and score thresholds.',
-      annotations
-    },
-    async () => reply({ templates })
-  );
-
-  server.registerTool(
-    'prepare_email_brief',
+    "list_email_templates",
     {
       description:
-        'Select a template by information completeness and return joined ' +
-        'case data, email eligibility, and instructions for an AI to draft ' +
-        'an email. Does not generate or send email.',
+        "List the four editable email templates and score thresholds.",
+      annotations,
+    },
+    async () => reply({ templates }),
+  );
+
+  server.registerTool(
+    "prepare_email_brief",
+    {
+      description:
+        "Select a template by information completeness and return joined " +
+        "case data, email eligibility, and instructions for an AI to draft " +
+        "an email. Does not generate or send email.",
       annotations,
       inputSchema: {
         case_id: z.string().min(1).max(80),
-        sender: z.object({
-          name: z.string().max(200).optional(),
-          company: z.string().max(200).optional(),
-          offer: z.string().max(2000).optional()
-        }).optional()
-      }
+        sender: z
+          .object({
+            name: z.string().max(200).optional(),
+            company: z.string().max(200).optional(),
+            offer: z.string().max(2000).optional(),
+          })
+          .optional(),
+      },
     },
     async ({ case_id, sender }) => {
       try {
@@ -284,112 +309,170 @@ function createServer() {
       } catch (error) {
         return {
           isError: true,
-          content: [{ type: 'text', text: error.message }]
+          content: [{ type: "text", text: error.message }],
         };
       }
-    }
+    },
   );
 
   return server;
 }
 
 export function createApp({
-  token = '',
-  allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
-    .split(',')
-    .map(origin => origin.trim())
-    .filter(Boolean)
+  token = "",
+  allowedOrigins = (process.env.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
 } = {}) {
   const app = express();
 
-  app.disable('x-powered-by');
-  app.use(express.json({ limit: '4mb' }));
+  app.disable("x-powered-by");
+  // The workspace is same-origin; prevent embedding and MIME sniffing.
+  app.use((_req, res, next) => {
+    res.set({
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "no-referrer",
+    });
+    next();
+  });
+  app.use(express.json({ limit: "4mb" }));
 
-  app.get('/health', (_req, res) => {
-    res.json({ status: 'ok' });
+  app.get("/health", (_req, res) => {
+    res.json({ status: "ok" });
   });
 
-  const previewEnabled = process.env.ENABLE_EXAMPLES === 'true';
+  const previewEnabled = process.env.ENABLE_EXAMPLES === "true";
 
-  app.get('/reference', (_req, res) => {
+  app.get("/reference", (_req, res) => {
     if (previewEnabled) {
-      return res.type('html').send(createHomepage());
+      return res.type("html").send(createHomepage());
     }
 
     res.json({
-      name: 'outreach-template-server',
-      health: '/health',
-      mcp: '/mcp'
+      name: "outreach-template-server",
+      health: "/health",
+      mcp: "/mcp",
     });
   });
 
   if (previewEnabled) {
-    app.get('/templates', (_req, res) => {
+    app.get("/templates", (_req, res) => {
       res.json({ templates });
     });
 
-    app.get('/data', (_req, res) => {
+    app.get("/data", (_req, res) => {
       res.json(workbook);
     });
   }
 
   {
-    const dashboard=dashboardRouter();
-    const research=researchRouter({getProfile:dashboard.getResearchProfile});
-    app.locals.researchRunner=research.runner;
+    const dashboard = dashboardRouter();
+    const research = researchRouter({
+      getProfile: dashboard.getResearchProfile,
+    });
+    app.locals.researchRunner = research.runner;
     // A shared workspace password protects all real records and profile changes.
-    app.use('/api',(req,res,next)=>{
-      res.set('Cache-Control','no-store');
-      const secret=process.env.EMAIL_DEMO_KEY||'';
-      if(!secret)return res.status(503).json({error:'Set EMAIL_DEMO_KEY in Render to enable this workspace.'});
-      const supplied=Buffer.from(req.get('X-Demo-Key')||''),expected=Buffer.from(secret);
-      if(supplied.length!==expected.length||!timingSafeEqual(supplied,expected))return res.status(401).json({error:'Enter the correct workspace password.'});
+    app.use("/api", (req, res, next) => {
+      res.set("Cache-Control", "no-store");
+      const secret = process.env.EMAIL_DEMO_KEY || "";
+      if (!secret)
+        return res.status(503).json({
+          error:
+            "Set EMAIL_DEMO_KEY in the server environment to enable this workspace.",
+        });
+      const supplied = Buffer.from(req.get("X-Demo-Key") || ""),
+        expected = Buffer.from(secret);
+      if (
+        supplied.length !== expected.length ||
+        !timingSafeEqual(supplied, expected)
+      )
+        return res
+          .status(401)
+          .json({ error: "Enter the correct workspace password." });
       next();
     });
-    app.use('/api/research',research);
-    app.use('/api/email-demo',emailDemoRouter({resolveResearchBrief:research.brief,saveResearchDraft:research.saveGenerated,hideExamples:!previewEnabled}));
-    const profileActions=new Set(['listProfiles','getProfile','createProfile','renameProfile','deleteProfile','activateProfile','getRules','saveRules']);
-    app.use('/api',(req,res,next)=>profileActions.has(req.path.slice(1))?next():res.status(404).json({error:'Unknown workspace action.'}),dashboard);
-    app.get(['/research','/research.html'],(_req,res)=>res.redirect('/#research'));
-    app.get(['/email-demo','/email-demo.html'],(_req,res)=>res.redirect('/#emails'));
-    app.get('/scoring-rules.html',(_req,res)=>res.redirect('/#profiles'));
-    app.get('/',(_req,res)=>res.sendFile(fileURLToPath(new URL('../public/console.html',import.meta.url))));
-    for(const asset of ['console.css','console.js'])app.get('/'+asset,(_req,res)=>res.sendFile(fileURLToPath(new URL('../public/'+asset,import.meta.url))));
+    app.use("/api/research", research);
+    app.use(
+      "/api/email-demo",
+      emailDemoRouter({
+        resolveResearchBrief: research.brief,
+        saveResearchDraft: research.saveGenerated,
+        hideExamples: !previewEnabled,
+      }),
+    );
+    const profileActions = new Set([
+      "listProfiles",
+      "getProfile",
+      "createProfile",
+      "renameProfile",
+      "deleteProfile",
+      "activateProfile",
+      "getRules",
+      "saveRules",
+    ]);
+    app.use(
+      "/api",
+      (req, res, next) =>
+        profileActions.has(req.path.slice(1))
+          ? next()
+          : res.status(404).json({ error: "Unknown workspace action." }),
+      dashboard,
+    );
+    app.get(["/research", "/research.html"], (_req, res) =>
+      res.redirect("/#research"),
+    );
+    app.get(["/email-demo", "/email-demo.html"], (_req, res) =>
+      res.redirect("/#emails"),
+    );
+    app.get("/scoring-rules.html", (_req, res) => res.redirect("/#profiles"));
+    app.get("/", (_req, res) =>
+      res.sendFile(
+        fileURLToPath(new URL("../public/console.html", import.meta.url)),
+      ),
+    );
+    for (const asset of ["console.css", "console.js"])
+      app.get("/" + asset, (_req, res) =>
+        res.sendFile(
+          fileURLToPath(new URL("../public/" + asset, import.meta.url)),
+        ),
+      );
   }
 
-  app.use('/mcp', (req, res, next) => {
-    if(!previewEnabled)return res.status(404).json({error:'Workbook example tools are hidden. Use the research workspace.'});
-    if (
-      req.headers.origin &&
-      !allowedOrigins.includes(req.headers.origin)
-    ) {
-      return res.status(403).json({ error: 'Origin not allowed' });
+  app.use("/mcp", (req, res, next) => {
+    if (!previewEnabled)
+      return res.status(404).json({
+        error: "Workbook example tools are hidden. Use the research workspace.",
+      });
+    if (req.headers.origin && !allowedOrigins.includes(req.headers.origin)) {
+      return res.status(403).json({ error: "Origin not allowed" });
     }
 
     if (token) {
-      const provided = req.headers.authorization || '';
-      const expected = 'Bearer ' + token;
+      const provided = req.headers.authorization || "";
+      const expected = "Bearer " + token;
 
       if (
         Buffer.byteLength(provided) !== Buffer.byteLength(expected) ||
         !timingSafeEqual(Buffer.from(provided), Buffer.from(expected))
       ) {
-        return res.status(401).json({ error: 'Unauthorized' });
+        return res.status(401).json({ error: "Unauthorized" });
       }
     }
 
     next();
   });
 
-  app.post('/mcp', async (req, res) => {
+  app.post("/mcp", async (req, res) => {
     const server = createServer();
 
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
-      enableJsonResponse: true
+      enableJsonResponse: true,
     });
 
-    res.on('close', () => {
+    res.on("close", () => {
       void transport.close();
       void server.close();
     });
@@ -400,27 +483,47 @@ export function createApp({
     } catch {
       if (!res.headersSent) {
         res.status(500).json({
-          jsonrpc: '2.0',
+          jsonrpc: "2.0",
           error: {
             code: -32603,
-            message: 'Internal server error'
+            message: "Internal server error",
           },
-          id: null
+          id: null,
         });
       }
     }
   });
 
-  app.all('/mcp', (_req, res) => {
-    res.status(405).set('Allow', 'POST').json({
-      jsonrpc: '2.0',
-      error: {
-        code: -32000,
-        message: 'Method not allowed'
-      },
-      id: null
-    });
+  app.all("/mcp", (_req, res) => {
+    res
+      .status(405)
+      .set("Allow", "POST")
+      .json({
+        jsonrpc: "2.0",
+        error: {
+          code: -32000,
+          message: "Method not allowed",
+        },
+        id: null,
+      });
   });
 
+  // Keep upload errors readable without exposing stacks or request bodies.
+  app.use((error, _req, res, _next) => {
+    const status =
+      error.type === "entity.too.large"
+        ? 413
+        : error.type === "entity.parse.failed"
+          ? 400
+          : 500;
+    res.status(status).json({
+      error:
+        status === 413
+          ? "Request is too large."
+          : status === 400
+            ? "Request body must be valid JSON."
+            : "Unable to complete the request. Check server storage and logs.",
+    });
+  });
   return app;
 }
